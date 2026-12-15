@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.6 — 2026-12-15
+- Listening Quiz is fairer:
+  - Dynamics "Which one?" stays inside the class level's range (6th grade was getting pp and ff).
+  - Answer choices never sound alike, and the mistake in "Spot the mistake" can always be heard. Tied notes aren't quizzed on articulation, and Long Lifted and plain notes (played the same) are never rival answers.
+  - "Which one?" always has three choices, even with only one articulation turned on.
+
 ## 2.4.5 — 2026-11-20
 - Agenda board: the trainer uses the board's **🔈 Speaker delay** (set in Rhythm of the Day). The cursor and highlighted notes wait that long, so they line up with what students hear through the speaker.
 

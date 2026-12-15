@@ -10,6 +10,20 @@
 const CONTRAST = { stacc:["ten","acc",null], ten:["stacc","marc"], acc:["stacc","marc"], marc:["ten","acc"], lift:["stacc","marc"], none:["stacc","marc","acc"] };
 const Q = { topic:"art", type:"name", mode:"class", q:null, score:{right:0,total:0,streak:0}, renders:[] };
 const artName = a => a? ART_BY[a].name : "None";
+/* What the ears get: two versions with the same fingerprint can't be told apart, so they must never be rival answers. */
+const heard = (notes,topic) => JSON.stringify([playPlan(notes,topic).map(e=>[e.sound,e.decay,e.boost]),
+  topic==="dyn"? Array.from({length:17},(_,b)=>levelFn(notes)(b/2).toFixed(2)) : 0]);
+/* Long Lifted and a plain note are played the same (75% sound), so a quiz never mixes them; and it needs at least two
+   different sounds to choose from. The drawer's own settings aren't changed. */
+function quizPool(){
+  const p=Object.assign({},S.pool);
+  if(p.lift) p.none=false;
+  if(["stacc","ten","acc","marc","lift","none"].filter(k=>p[k]).length<2){ p.stacc=true; p.ten=true; }
+  return p;
+}
+function quizExample(topic){ const keep=S.pool; S.pool=quizPool(); try{ return newExample(topic); } finally { S.pool=keep; } }
+/* a tied note's length is set by the last note of the tie, so its articulation can't be judged by ear */
+const quizNotes = notes => artEligible(notes).filter(i=>!notes[i].tie);
 
 const Quiz = {
   init(){
@@ -27,15 +41,15 @@ const Quiz = {
   newQuestion(){
     stopPlayback();
     if(Q.topic==="dyn" && Q.type==="name") Q.type="spot";
-    let base=newExample(Q.topic);
-    for(let k=0;k<20 && Q.topic==="art" && artEligible(base).length<3;k++) base=newExample("art");   // enough notes to quiz on
+    let base=quizExample(Q.topic);
+    for(let k=0;k<40 && Q.topic==="art" && quizNotes(base).length<3;k++) base=quizExample("art");   // enough notes to quiz on
     const q={topic:Q.topic,type:Q.type,mode:Q.mode,notes:base,revealed:false,checked:false,answers:{},sel:-1,msg:""};
     if(Q.type==="name"){
-      q.targets=artEligible(base);
+      q.targets=quizNotes(base);
     } else if(Q.type==="spot"){
       q.played=clone(base);
       if(Q.topic==="art"){
-        const i=pick(artEligible(base)), was=base[i].art, now=pick(CONTRAST[was||"none"]);
+        const i=pick(quizNotes(base)), was=base[i].art, now=pick(CONTRAST[was||"none"]);
         q.played[i].art=now; q.wrong=[i];
         q.explain=`Note ${i+1} is written ${artName(was)} but was played ${artName(now)}.`;
       } else spotDyn(q);
@@ -43,13 +57,18 @@ const Quiz = {
       // options must sound different: articulation patterns differ; dynamics differ in contour
       // (which way and how the loudness moves), not just in starting level
       const contour = v => { const out=[]; let last=null; v.forEach(n=>{ if(n.dyn!==null){ if(last!==null) out.push(Math.sign(n.dyn-last)); last=n.dyn; } out.push(n.hp||""); }); return JSON.stringify(out); };
-      const seen=new Set(), opts=[];
-      for(let pass=0; pass<2 && opts.length<3; pass++){
-        for(let tries=0; opts.length<3 && tries<80; tries++){
-          const v=clone(base);
-          if(Q.topic==="art") randomizeArts(v,S.pool); else randomizeDyns(v);
-          const key = Q.topic==="art"? JSON.stringify(v.map(n=>n.art)) : (pass===0? contour(v) : JSON.stringify(v.map(n=>[n.dyn,n.hp])));
-          if(!seen.has(key)){ seen.add(key); opts.push(v); }
+      let opts=[];
+      for(let round=0; round<12 && opts.length<3; round++){          // a rhythm with too little room: try another one
+        if(round){ base=quizExample(Q.topic); q.notes=base; }
+        const seen=new Set(), sounds=new Set(); opts=[];
+        for(let pass=0; pass<2 && opts.length<3; pass++){
+          for(let tries=0; opts.length<3 && tries<80; tries++){
+            const v=clone(base);
+            if(Q.topic==="art") randomizeArts(v,quizPool()); else randomizeDyns(v,S.dynRange[0],S.dynRange[1]);   // stay in the class's range
+            const snd=heard(v,Q.topic), key = Q.topic==="dyn" && pass===0? contour(v) : snd;
+            if(sounds.has(snd) || seen.has(key)) continue;
+            sounds.add(snd); seen.add(key); opts.push(v);
+          }
         }
       }
       q.options=opts; q.answer=rnd(opts.length);

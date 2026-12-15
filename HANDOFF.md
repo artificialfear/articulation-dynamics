@@ -39,6 +39,8 @@ Note: `{dur:'w'|'h'|'q'|'8', start, rest, p, art, dyn, hp, sl, tie}`.
 - **Which one?:** the options must differ (articulations: different patterns; dynamics: different contour first). Playback for "which" never highlights notes or shows the cursor, because that would give the answer away.
 - Quiz messages show in `#banner` inside the score card so they're visible in Presentation mode.
 
+- **Fairness (2.4.6):** `heard()` is the audible fingerprint of an example; rival choices must differ in it. `quizPool()` / `quizNotes()` / `quizExample()` keep inaudible differences out of quizzes. `tests/quiz_fuzz.py` makes 7,500 questions and checks them.
+
 ## Mic check (js/mic.js)
 - `getUserMedia` with echo cancellation, noise suppression, and auto gain off. A ScriptProcessor collects RMS every 256 samples, timestamped on the AudioContext clock.
 - Only the count-off clicks play during a take; the cursor runs as a visual guide.
